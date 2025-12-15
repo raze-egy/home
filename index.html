@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+    
+    <title>بيتنا السعيد 🏡</title>
+
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/263/263115.png">
+    <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/263/263115.png">
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        :root { --primary: #4A90E2; --success: #2ECC71; --warning: #F1C40F; --danger: #E74C3C; --bg: #F0F2F5; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Cairo', sans-serif; background-color: var(--bg); margin: 0; padding: 0; color: #333; height: 100vh; display: flex; justify-content: center; }
+        
+        .container { 
+            width: 100%; max-width: 480px; background: white; 
+            min-height: 100vh; position: relative; 
+            box-shadow: 0 0 20px rgba(0,0,0,0.05);
+            display: flex; flex-direction: column;
+        }
+
+        .header { background: var(--primary); color: white; padding: 30px 20px 20px; text-align: center; border-radius: 0 0 25px 25px; box-shadow: 0 4px 10px rgba(74, 144, 226, 0.2); }
+        .header h2 { margin: 0; font-size: 1.6rem; }
+
+        .grid-users { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; padding: 25px; }
+        .user-card { background: #fff; border: 1px solid #eee; border-radius: 18px; padding: 20px 10px; text-align: center; cursor: pointer; transition: 0.2s; position: relative; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+        .user-card:active { transform: scale(0.96); background: #f8f9fa; }
+        .avatar { width: 65px; height: 65px; background: #f0f2f5; border-radius: 50%; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; font-size: 30px; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .points-badge { background: var(--warning); color: #000; font-weight: bold; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; position: absolute; top: 10px; left: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        .section { display: none; padding: 20px; flex: 1; overflow-y: auto; padding-bottom: 80px; }
+        .section.active { display: block; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .task-item { background: white; border: 1px solid #f0f0f0; padding: 15px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .task-info h4 { margin: 0 0 5px; font-size: 1rem; }
+        .price-tag { color: var(--warning); font-weight: bold; font-size: 0.9rem; background: #fff8e1; padding: 2px 8px; border-radius: 6px; }
+
+        .wallet-card { background: linear-gradient(135deg, #2c3e50, #3498db); color: white; padding: 25px; border-radius: 20px; text-align: center; margin-bottom: 25px; box-shadow: 0 10px 20px rgba(44, 62, 80, 0.2); }
+        .wallet-card h1 { margin: 5px 0 15px; font-size: 3.5rem; letter-spacing: -2px; }
+        
+        .btn { border: none; padding: 12px 20px; border-radius: 12px; cursor: pointer; font-family: inherit; font-weight: bold; font-size: 0.95rem; transition: 0.2s; }
+        .btn:active { transform: scale(0.95); }
+        .btn-primary { background: var(--primary); color: white; width: 100%; box-shadow: 0 4px 10px rgba(74, 144, 226, 0.3); }
+        .btn-success { background: var(--success); color: white; box-shadow: 0 4px 10px rgba(46, 204, 113, 0.2); }
+        .btn-danger { background: var(--danger); color: white; box-shadow: 0 4px 10px rgba(231, 76, 60, 0.2); }
+        .btn-outline { background: transparent; border: 2px solid #eee; color: #777; width: 100%; margin-top: 20px; }
+        
+        input, select { width: 100%; padding: 15px; margin: 10px 0; border: 2px solid #f0f0f0; border-radius: 12px; font-family: inherit; font-size: 1rem; outline: none; transition: 0.3s; box-sizing: border-box; }
+        input:focus { border-color: var(--primary); }
+        
+        .loading { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; text-align: center; color: #777; }
+        .empty-state { text-align: center; color: #aaa; margin-top: 30px; }
+
+        /* ستايل قائمة الحذف والزرار السري */
+        .user-manage-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+        .delete-btn { background: #ffebee; color: #c62828; padding: 5px 10px; border-radius: 8px; font-size: 0.8rem; cursor: pointer; }
+        .emergency-btn { font-size: 0.8rem; background: none; border: 1px solid red; color: red; padding: 5px 10px; border-radius: 5px; cursor: pointer; margin-top: 10px;}
+    </style>
+</head>
+<body>
+
+<audio id="sound-success" src="https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3"></audio>
+<audio id="sound-coin" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3"></audio>
+
+<div class="container">
+    
+    <div id="loading-screen" class="section active" style="padding:0">
+        <div class="loading">
+            <div style="font-size: 4rem; margin-bottom: 20px;">🏡</div>
+            <h3>جاري تحميل البيت...</h3>
+        </div>
+    </div>
+
+    <div id="login-screen" class="section">
+        <div class="header">
+            <h2>مين بيستخدم التطبيق؟</h2>
+        </div>
+        <div id="users-list" class="grid-users"></div>
+        
+        <div style="padding: 0 20px;">
+            <button class="btn btn-outline" style="border-style: dashed;" onclick="showRegisterForm()">+ فرد جديد في العيلة</button>
+        </div>
+
+        <div style="text-align:center; margin-top:60px; padding-bottom: 20px;">
+            <p style="font-size:0.7rem; color:#999; margin-bottom:5px">منطقة الخطر</p>
+            <button onclick="emergencyReset()" class="emergency-btn">⚠️ فرمتة التطبيق بالكامل</button>
+        </div>
+    </div>
+
+    <div id="register-screen" class="section">
+        <div class="header"><h3>تسجيل حساب جديد</h3></div>
+        <div style="margin-top:20px">
+            <label>الاسم</label>
+            <input type="text" id="reg-name" placeholder="مثلاً: أحمد">
+            <label>الدور</label>
+            <select id="reg-role">
+                <option value="user">ابن / ابنة</option>
+                <option value="admin">أب / أم (Admin)</option>
+            </select>
+            <label>اختر صورة شخصية</label>
+            <select id="reg-avatar" style="font-size:1.2rem">
+                <option value="👨🏻">👨🏻 بابا</option>
+                <option value="👩🏻">👩🏻 ماما</option>
+                <option value="👦🏻">👦🏻 ولد</option>
+                <option value="👧🏻">👧🏻 بنت</option>
+                
+            </select>
+            <label>رقم سري (PIN)</label>
+            <input type="tel" id="reg-pin" placeholder="****" maxlength="4" style="letter-spacing: 5px; text-align: center;">
+            <button class="btn btn-primary" onclick="registerUser()">حفظ الحساب</button>
+            <button class="btn btn-outline" onclick="goHome()">رجوع</button>
+        </div>
+    </div>
+
+    <div id="kid-dashboard" class="section">
+        <div class="header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 id="kid-name"></h2>
+            <div onclick="logout()" style="font-size:0.9rem; opacity:0.8; cursor:pointer">خروج 🚪</div>
+        </div>
+
+        <div class="wallet-card">
+            <p style="opacity:0.8; margin:0">رصيدك الحالي</p>
+            <h1 id="kid-points">0</h1>
+            <div style="background: rgba(255,255,255,0.2); padding: 5px 15px; border-radius: 20px; display: inline-block;">
+                <span id="kid-money-val">0</span> جنيه
+            </div>
+            
+            <button class="btn" style="background: white; color: var(--primary); margin-top: 20px; width: 100%; box-shadow: 0 5px 15px rgba(0,0,0,0.1);" onclick="requestPayout()">
+                تحويل لفلوس كاش 💸
+            </button>
+
+            <div id="pending-money" style="display:none; background: #c0392b; margin-top: 15px; padding: 10px; border-radius: 10px; font-size: 0.9rem;">
+                📢 ليك عند بابا: <b id="money-owed" style="font-size:1.1rem">0</b> جنيه
+            </div>
+        </div>
+
+        <h3 style="margin-bottom: 15px;">مهامك اليوم 👇</h3>
+        <div id="kid-tasks-list"></div>
+    </div>
+
+    <div id="admin-dashboard" class="section">
+        <div class="header" style="background: #2c3e50; display: flex; justify-content: space-between;">
+            <h2>لوحة القيادة ⚙️</h2>
+            <div onclick="logout()" style="cursor:pointer">خروج</div>
+        </div>
+        
+        <div style="background:white; padding:20px; border-radius:15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 25px;">
+            <h4 style="margin-top:0">➕ نشر مهمة جديدة</h4>
+            <div style="display:flex; gap:10px">
+                <input type="text" id="new-task-title" placeholder="اسم المهمة..." style="flex:2">
+                <input type="number" id="new-task-points" placeholder="نقط" style="flex:1">
+            </div>
+            <button class="btn btn-primary" onclick="addTask()">نشر للكل</button>
+        </div>
+
+        <h3 style="color: var(--warning)">⏳ للمراجعة</h3>
+        <div id="admin-pending-tasks"></div>
+
+        <h3 style="color: var(--success)">💰 طلبات السحب</h3>
+        <div id="admin-wallet-requests"></div>
+
+        <h3 style="color: #777; border-top: 1px solid #eee; padding-top: 20px; margin-top: 20px;">📋 المهام السارية</h3>
+        <div id="admin-active-tasks"></div>
+
+        <div style="margin-top: 40px; background: #fff5f5; padding: 15px; border-radius: 10px; border: 1px dashed #e57373;">
+            <h4 style="margin: 0 0 10px; color: #c62828;">👨‍👩‍👧‍👦 إدارة العائلة</h4>
+            <div id="admin-users-manage-list"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ---------------------------------------------
+    // إعدادات فايربيز (تم التأكد من صحتها)
+    // ---------------------------------------------
+    const firebaseConfig = {
+        apiKey: "AIzaSyBKk2I-xc-pmyB5xu8fmywjniEkmpvNwxk",
+        authDomain: "famaily-tasks.firebaseapp.com",
+        databaseURL: "https://famaily-tasks-default-rtdb.firebaseio.com",
+        projectId: "famaily-tasks",
+        storageBucket: "famaily-tasks.firebasestorage.app",
+        messagingSenderId: "712056305370",
+        appId: "1:712056305370:web:f2e24b3504ea9536d197e3",
+        measurementId: "G-THXNCXQZLY"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    let currentUser = null;
+    const POINT_VALUE = 0.1; // معادلة الفلوس
+
+    function playSound(type) {
+        const audio = document.getElementById(type === 'success' ? 'sound-success' : 'sound-coin');
+        if(audio) { audio.currentTime = 0; audio.play().catch(e => console.log(e)); }
+    }
+
+    // التحميل
+    window.onload = function() {
+        db.ref('users').on('value', (snapshot) => {
+            const list = document.getElementById('users-list');
+            list.innerHTML = '';
+            const data = snapshot.val();
+            
+            document.getElementById('loading-screen').classList.remove('active');
+            document.getElementById('login-screen').classList.add('active');
+
+            if (data) {
+                Object.keys(data).forEach(key => {
+                    const u = data[key];
+                    list.innerHTML += `
+                        <div class="user-card" onclick="attemptLogin('${key}', '${u.pin}')">
+                            <div class="points-badge">${u.points || 0}</div>
+                            <div class="avatar">${u.avatar}</div>
+                            <h3>${u.name}</h3>
+                        </div>`;
+                });
+            } else {
+                list.innerHTML = '<p style="text-align:center; width:200%; color:#888; padding:20px">مفيش حد لسه.. سجل أول فرد 👇</p>';
+            }
+        });
+    };
+
+    // --- الوظائف ---
+    function showRegisterForm() { hideAll(); document.getElementById('register-screen').classList.add('active'); }
+    
+    function registerUser() {
+        const name = document.getElementById('reg-name').value;
+        const role = document.getElementById('reg-role').value;
+        const avatar = document.getElementById('reg-avatar').value;
+        const pin = document.getElementById('reg-pin').value;
+        if(!name || !pin) return alert('من فضلك اكتب الاسم والرقم السري');
+
+        db.ref('users').push({ name, role, avatar, pin, points: 0, moneyOwed: 0 })
+          .then(() => { alert('تم التسجيل! ادخل بحسابك الآن'); goHome(); });
+    }
+
+    function attemptLogin(id, pin) {
+        const input = prompt("اكتب الرقم السري (PIN):");
+        if(input === pin) {
+            db.ref('users/' + id).once('value').then(snap => {
+                if(!snap.exists()) return alert('الحساب ده اتمسح!');
+                currentUser = { id, ...snap.val() };
+                currentUser.role === 'admin' ? openAdmin() : openKid();
+            });
+        } else { alert('غلط! حاول تاني ❌'); }
+    }
+
+    // --- لوحة الابن ---
+    function openKid() {
+        hideAll();
+        document.getElementById('kid-dashboard').classList.add('active');
+        document.getElementById('kid-name').innerText = `أهلاً يا ${currentUser.name} 👋`;
+
+        db.ref('users/' + currentUser.id).on('value', snap => {
+            const u = snap.val();
+            if(!u) return logout(); 
+            document.getElementById('kid-points').innerText = u.points || 0;
+            document.getElementById('kid-money-val').innerText = Math.floor((u.points || 0) * POINT_VALUE);
+            
+            const pendingDiv = document.getElementById('pending-money');
+            if(u.moneyOwed > 0) {
+                pendingDiv.style.display = 'block';
+                document.getElementById('money-owed').innerText = u.moneyOwed;
+            } else { pendingDiv.style.display = 'none'; }
+        });
+
+        db.ref('tasks').on('value', snap => {
+            const list = document.getElementById('kid-tasks-list');
+            list.innerHTML = '';
+            const tasks = snap.val();
+            let found = false;
+            if(tasks) {
+                Object.keys(tasks).forEach(k => {
+                    const t = tasks[k];
+                    if(t.status === 'available') {
+                        found = true;
+                        list.innerHTML += `
+                        <div class="task-item">
+                            <div class="task-info">
+                                <h4>${t.title}</h4>
+                                <span class="price-tag">💎 ${t.points} نقطة</span>
+                            </div>
+                            <button class="btn btn-success" onclick="doTask('${k}')">✅ خلصتها</button>
+                        </div>`;
+                    } else if (t.status === 'pending_approval' && t.doneBy === currentUser.id) {
+                        found = true;
+                        list.innerHTML += `<div class="task-item" style="opacity:0.6; background:#f9f9f9">
+                            <div class="task-info"><h4>${t.title}</h4><small>⏳ بتتمراجع...</small></div>
+                        </div>`;
+                    }
+                });
+            }
+            if(!found) list.innerHTML = '<div class="empty-state">مفيش مهام دلوقتي، ارتاح شوية 😴</div>';
+        });
+    }
+
+    function doTask(tid) {
+        if(confirm('بجد خلصت المهمة دي؟')) {
+            playSound('success'); 
+            db.ref('tasks/' + tid).update({ status: 'pending_approval', doneBy: currentUser.id, doneByName: currentUser.name });
+        }
+    }
+
+    function requestPayout() {
+        db.ref('users/' + currentUser.id).once('value').then(snap => {
+            const pts = snap.val().points || 0;
+            const money = Math.floor(pts * POINT_VALUE);
+            if(money < 1) return alert('جمع نقط أكتر وتعال!');
+            if(confirm(`هتحول ${pts} نقطة لـ ${money} جنيه.. متأكد؟`)) {
+                db.ref('users/' + currentUser.id).update({
+                    points: 0,
+                    moneyOwed: (snap.val().moneyOwed || 0) + money
+                });
+            }
+        });
+    }
+
+    // --- لوحة الأب ---
+    function openAdmin() {
+        hideAll();
+        document.getElementById('admin-dashboard').classList.add('active');
+
+        // 1. المهام
+        db.ref('tasks').on('value', snap => {
+            const pendingList = document.getElementById('admin-pending-tasks');
+            const activeList = document.getElementById('admin-active-tasks');
+            pendingList.innerHTML = '';
+            activeList.innerHTML = '';
+            const tasks = snap.val();
+
+            if(tasks) {
+                Object.keys(tasks).forEach(k => {
+                    const t = tasks[k];
+                    if(t.status === 'pending_approval') {
+                        pendingList.innerHTML += `
+                        <div class="task-item" style="border-right: 4px solid var(--warning);">
+                            <div class="task-info">
+                                <h4>${t.title}</h4>
+                                <small>بواسطة: <b>${t.doneByName}</b></small>
+                                <div style="color:var(--warning)">${t.points} نقطة</div>
+                            </div>
+                            <div style="display:flex; gap:5px">
+                                <button class="btn btn-success" style="padding:5px 10px" onclick="approveTask('${k}', '${t.doneBy}', ${t.points})">✔</button>
+                                <button class="btn btn-danger" style="padding:5px 10px" onclick="rejectTask('${k}')">✖</button>
+                            </div>
+                        </div>`;
+                    } else if(t.status === 'available') {
+                        activeList.innerHTML += `
+                        <div class="task-item">
+                            <div class="task-info">
+                                <h4>${t.title}</h4>
+                                <span class="price-tag">${t.points}</span>
+                            </div>
+                            <button class="btn btn-danger" style="padding:5px 10px; font-size:0.8rem" onclick="deleteTask('${k}')">حذف 🗑️</button>
+                        </div>`;
+                    }
+                });
+            }
+            if(pendingList.innerHTML === '') pendingList.innerHTML = '<p style="font-size:0.8rem; color:#ccc">مفيش حاجة للمراجعة</p>';
+            if(activeList.innerHTML === '') activeList.innerHTML = '<p style="font-size:0.8rem; color:#ccc">مفيش مهام متاحة حالياً</p>';
+        });
+
+        // 2. الفلوس والأفراد
+        db.ref('users').on('value', snap => {
+            const list = document.getElementById('admin-wallet-requests');
+            const manageList = document.getElementById('admin-users-manage-list');
+            list.innerHTML = '';
+            manageList.innerHTML = '';
+            
+            const users = snap.val();
+            if(users) {
+                Object.keys(users).forEach(k => {
+                    const u = users[k];
+                    
+                    if(u.moneyOwed > 0) {
+                        list.innerHTML += `
+                        <div class="task-item">
+                            <div class="task-info">
+                                <h4>${u.name}</h4>
+                                <span style="color:green; font-weight:bold">مطلوب: ${u.moneyOwed} جنيه</span>
+                            </div>
+                            <button class="btn btn-primary" onclick="payUser('${k}')">تم الدفع</button>
+                        </div>`;
+                    }
+
+                    // قائمة الإدارة
+                    if(k !== currentUser.id) {
+                        manageList.innerHTML += `
+                        <div class="user-manage-item">
+                            <div style="display:flex; align-items:center; gap:10px">
+                                <span style="font-size:1.5rem">${u.avatar}</span>
+                                <b>${u.name}</b>
+                            </div>
+                            <div class="delete-btn" onclick="deleteUserAccount('${k}', '${u.name}')">حذف الحساب 🗑️</div>
+                        </div>`;
+                    }
+                });
+            }
+            if(list.innerHTML === '') list.innerHTML = '<p style="font-size:0.8rem; color:#ccc">محدش طالب فلوس</p>';
+        });
+    }
+
+    function addTask() {
+        const title = document.getElementById('new-task-title').value;
+        const points = parseInt(document.getElementById('new-task-points').value);
+        if(!title || !points) return;
+        db.ref('tasks').push({ title, points, status: 'available' });
+        document.getElementById('new-task-title').value = '';
+        document.getElementById('new-task-points').value = '';
+    }
+
+    function deleteTask(tid) { if(confirm('مسح المهمة؟')) db.ref('tasks/' + tid).remove(); }
+    
+    function deleteUserAccount(uid, name) {
+        if(confirm(`تحذير: هتمسح حساب "${name}" نهائياً. متأكد؟`)) {
+            db.ref('users/' + uid).remove();
+        }
+    }
+
+    // 🔴 زرار الطوارئ (المنقذ)
+    function emergencyReset() {
+        const pass = prompt("دخل كلمة سر الطوارئ (4 أصفار) لمسح التطبيق بالكامل:");
+        if(pass === "0000") {
+            if(confirm("تحذير أخير: كل البيانات هتتمسح وهنبدأ من الصفر. موافق؟")) {
+                db.ref('/').remove(); // يمسح كل شيء
+                alert("تمت الفرمتة بنجاح! 🧹");
+                location.reload(); // ريفريش للصفحة
+            }
+        } else {
+            alert("كلمة السر غلط");
+        }
+    }
+
+    function approveTask(tid, uid, pts) {
+        playSound('success'); 
+        db.ref('tasks/' + tid).remove();
+        db.ref('users/' + uid).once('value').then(snap => {
+            if(snap.val()) db.ref('users/' + uid).update({ points: (snap.val().points || 0) + pts });
+        });
+    }
+
+    function rejectTask(tid) { if(confirm('رفض المهمة؟')) db.ref('tasks/' + tid).update({ status: 'available', doneBy: null, doneByName: null }); }
+
+    function payUser(uid) {
+        if(confirm('دفعت الفلوس؟')) { playSound('coin'); db.ref('users/' + uid).update({ moneyOwed: 0 }); }
+    }
+
+    function logout() { currentUser = null; goHome(); }
+    function hideAll() { document.querySelectorAll('.section').forEach(el => el.classList.remove('active')); }
+    function goHome() { hideAll(); document.getElementById('login-screen').classList.add('active'); }
+
+</script>
+</body>
+</html>
